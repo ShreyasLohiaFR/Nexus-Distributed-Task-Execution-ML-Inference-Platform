@@ -41,5 +41,29 @@ class MatrixTest(unittest.TestCase):
             summarize([row], 10)
 
 
+    def test_nonfinite_negative_and_nonnumeric_metrics_are_rejected(self):
+        for value in (float("nan"), float("inf"), -float("inf"), -1, True, "12"):
+            for metric in ("throughput", "submission", "completion"):
+                with self.subTest(value=value, metric=metric):
+                    row = report()
+                    if metric == "throughput":
+                        row["observed_successes_per_second"] = value
+                    elif metric == "submission":
+                        row["submit_latency_ms"]["p95"] = value
+                    else:
+                        row["successful_queue_to_completion_ms"]["p95"] = value
+                    with self.assertRaises(ValueError):
+                        summarize([row], 10)
+
+    def test_zero_throughput_is_rejected_but_zero_latency_is_valid(self):
+        with self.assertRaises(ValueError):
+            summarize([report(0)], 10)
+        row = report()
+        row["submit_latency_ms"]["p95"] = 0
+        row["successful_queue_to_completion_ms"]["p95"] = 0
+        summary = summarize([row], 10)
+        self.assertEqual(summary["1x2"]["median_run_p95_submission_ms"], 0)
+        self.assertEqual(summary["1x2"]["median_run_p95_completion_ms"], 0)
+
 if __name__ == "__main__":
     unittest.main()

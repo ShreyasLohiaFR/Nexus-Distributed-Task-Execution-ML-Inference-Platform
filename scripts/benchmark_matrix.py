@@ -1,6 +1,7 @@
 """Repeatable, isolated Nexus scaling experiment; no production traffic claims."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import statistics
@@ -24,8 +25,12 @@ def summarize(runs, jobs):
         rates = [r["observed_successes_per_second"] for r in rows]
         submit = [r["submit_latency_ms"]["p95"] for r in rows]
         completion = [r["successful_queue_to_completion_ms"]["p95"] for r in rows]
-        if any(v is None for v in rates + submit + completion):
-            raise ValueError(f"Missing latency or throughput: {workers}")
+        if any(
+            isinstance(v, bool) or not isinstance(v, (int, float))
+            or not math.isfinite(v) or v < 0
+            for v in rates + submit + completion
+        ) or any(v <= 0 for v in rates):
+            raise ValueError(f"Invalid latency or throughput: {workers}")
         summary[workers] = {
             "repetitions": len(rows),
             "successful_jobs": sum(r["succeeded"] for r in rows),
